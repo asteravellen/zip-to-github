@@ -33,9 +33,9 @@ function validateArchivePath(value: string) {
 export default function App() {
   const [archive, setArchive] = useState<File | null>(null);
   const [files, setFiles] = useState<PreviewFile[]>([]);
-  const [repository, setRepository tujuan] = useState("");
+  const [repository, setRepository] = useState("");
   const [branch, setBranch] = useState("");
-  const [message, setMessage] = useState("Upload ZIP archive");
+  const [message, setMessage] = useState("Upload arsip ZIP");
   const [token, setToken] = useState("");
   const [showToken, setShowToken] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -175,14 +175,14 @@ export default function App() {
             <input type="file" accept=".zip,application/zip" onChange={chooseArchive} disabled={busy} />
             <span className="upload-icon">{archive ? "✓" : "↑"}</span>
             <strong>{archive ? archive.name : "Ketuk untuk memilih file ZIP"}</strong>
-            <span>{archive ? `${formatBytes(archive.size)} · Ready to preview` : "Pilih dari penyimpanan perangkat kamu"}</span>
-            <span className="browse-button">{archive ? "Choose another ZIP" : "Pilih file"}</span>
+            <span>{archive ? `${formatBytes(archive.size)} · Siap diunggah` : "Pilih dari penyimpanan perangkat kamu"}</span>
+            <span className="browse-button">{archive ? "Pilih ZIP lain" : "Pilih file"}</span>
           </label>
 
           {files.length > 0 && (
             <div className="preview">
               <div className="preview-head">
-                <div><strong>Archive contents</strong><span>{files.length} files · {formatBytes(totalSize)} extracted</span></div>
+                <div><strong>Isi arsip</strong><span>{files.length} file · {formatBytes(totalSize)} extracted</span></div>
                 <span className="ready-pill"><i /> READY</span>
               </div>
               <div className="file-list">
@@ -195,7 +195,7 @@ export default function App() {
                 ))}
                 {files.length > 8 && <div className="more-files">+ {files.length - 8} more files</div>}
               </div>
-              <p className="preserve-note"><span>↳</span> Folder structure will be preserved.</p>
+              <p className="preserve-note"><span>↳</span> Struktur folder akan tetap dipertahankan.</p>
             </div>
           )}
         </section>
@@ -203,12 +203,12 @@ export default function App() {
         <section className="panel destination-panel">
           <div className="section-heading">
             <div><span className="step">02</span><h2>Tujuan repository</h2></div>
-            <span className="private-note">TOKEN STAYS TEMPORARY</span>
+            <span className="private-note">TOKEN HANYA SEMENTARA</span>
           </div>
           <label className="field-label" htmlFor="repository">Repository tujuan</label>
-          <div className="input-wrap repo-input"><span className="input-prefix">github.com /</span><input id="repository" value={repository} onChange={(e) => setRepository tujuan(e.target.value)} placeholder="username/nama-repo" autoCapitalize="none" autoCorrect="off" disabled={busy} /></div>
+          <div className="input-wrap repo-input"><span className="input-prefix">github.com /</span><input id="repository" value={repository} onChange={(e) => setRepository(e.target.value)} placeholder="username/nama-repo" autoCapitalize="none" autoCorrect="off" disabled={busy} /></div>
           <div className="field-grid">
-            <label><span className="field-label">Branch <em>optional</em></span><input value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="main or feature/new-page" autoCapitalize="none" disabled={busy} /></label>
+            <label><span className="field-label">Branch <em>opsional</em></span><input value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="main atau feature/fitur-baru" autoCapitalize="none" disabled={busy} /></label>
             <label><span className="field-label">Pesan commit</span><input value={message} onChange={(e) => setMessage(e.target.value)} maxLength={120} disabled={busy} /></label>
           </div>
           <label className="field-label token-label" htmlFor="token">GitHub access token</label>
@@ -217,8 +217,8 @@ export default function App() {
             <input id="token" type={showToken ? "text" : "password"} value={token} onChange={(e) => setToken(e.target.value)} placeholder="github_pat_••••••••••••••••" autoComplete="off" autoCapitalize="none" disabled={busy} />
             <button type="button" className="reveal" onClick={() => setShowToken(!showToken)} disabled={busy}>{showToken ? "Hide" : "Show"}</button>
           </div>
-          <p className="helper">Use a fine-grained token with <b>Contents: Read and write</b> access to the destination repository.</p>
-          <a className="token-help" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">Buat fine-grained token <span>↗</span></a>
+          <p className="helper">Gunakan token fine-grained dengan <b>Contents: Read and write</b> untuk repository tujuan.</p>
+          <a className="token-help" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">Buat token fine-grained <span>↗</span></a>
         </section>
 
         {error && <div className="alert error-alert" role="alert"><span>!</span><p>{error}</p></div>}
@@ -226,7 +226,7 @@ export default function App() {
         {busy && <div className="progress-line" role="status"><span className="spinner" />{progress}</div>}
 
         <button className="submit-button" type="submit" disabled={busy || !archive || !files.length}>
-          {busy ? "Uploading…" : <>Upload ke GitHub <span>↗</span></>}
+          {busy ? "Sedang mengunggah…" : <>Upload ke GitHub <span>↗</span></>}
         </button>
         <p className="security-foot"><span>♢</span> Token hanya digunakan saat request dan tidak disimpan oleh aplikasi.</p>
       </form>

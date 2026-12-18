@@ -1,1 +1,0 @@
-{"extends":"@pouchly/typescript-config/base.json","compilerOptions":{"jsx":"preserve","plugins":[{"name":"next"}]},"include":["next-env.d.ts","**/*.ts","**/*.tsx"]}

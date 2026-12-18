@@ -111,7 +111,7 @@ export default function App() {
         <section className="panel upload-panel">
           <div className="section-heading">
             <div><span className="step">01</span><h2>Choose your archive</h2></div>
-            <span className="limit">MAX 40 MB</span>
+            <span className="limit">MAX 20 MB</span>
           </div>
           <label className={`dropzone ${archive ? "has-file" : ""}`}>
             <input type="file" accept=".zip,application/zip" onChange={chooseArchive} />

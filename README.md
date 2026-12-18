@@ -7,7 +7,7 @@ A mobile-friendly web app for uploading a ZIP archive into a GitHub repository w
 - React + TypeScript + Vite
 - Node.js + Express
 - JSZip for archive inspection
-- GitHub REST Git Database API for a single atomic commit
+- GitHub REST Git Database API for batched commits (with a bootstrap commit for empty repositories)
 
 ## Requirements
 

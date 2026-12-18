@@ -1,0 +1,26 @@
+// Monochrome Obsidian theme matching packages/ui-tokens/tokens.json.
+// Dark faint #828691 and light faint #656973 meet WCAG AA (>=4.5:1) against panel surfaces.
+export global PouchlyTheme {
+  in-out property <bool> dark-mode: true;
+  out property <color> bg: dark-mode ? #0D0E10 : #F7F7F8;
+  out property <color> sidebar: dark-mode ? #131417 : #EFEFF1;
+  out property <color> surface: dark-mode ? #18191D : #FFFFFF;
+  out property <color> surface-elev: dark-mode ? #1E2025 : #F2F3F5;
+  out property <color> surface-sunk: dark-mode ? #101114 : #F4F4F6;
+  out property <color> border: dark-mode ? #292B31 : #E3E4E8;
+  out property <color> border-strong: dark-mode ? #383B44 : #CDD0D7;
+  out property <color> text-primary: dark-mode ? #F4F4F5 : #111214;
+  out property <color> text-soft: dark-mode ? #C7C9D0 : #353841;
+  out property <color> text-muted: dark-mode ? #8B8E97 : #666A73;
+  out property <color> text-faint: dark-mode ? #828691 : #656973;
+  out property <color> accent: dark-mode ? #F4F4F5 : #111214;
+  out property <color> accent-ink: dark-mode ? #0D0E10 : #FFFFFF;
+  out property <color> warning: #EAB657;
+  out property <color> success: #5BD19A;
+  out property <color> danger: #EB6E6E;
+  out property <length> radius-sm: 8px;
+  out property <length> radius-md: 10px;
+  out property <length> radius-lg: 14px;
+  out property <length> radius-xl: 16px;
+  out property <length> space-md: 16px;
+}

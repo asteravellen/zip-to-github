@@ -1,0 +1,1 @@
+{"name":"@pouchly/ui-tokens","version":"0.1.0","main":"tokens.json","exports":{"./tokens.json":"./tokens.json","./tokens.css":"./tokens.css"}}

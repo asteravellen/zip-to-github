@@ -1,0 +1,11 @@
+[package]
+name = "pouchly-task-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pouchly-error = { path = "../error" }
+tokio.workspace = true
+serde.workspace = true
+chrono.workspace = true

@@ -1,0 +1,19 @@
+[package]
+name = "pouchly-tool-executor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pouchly-error = { path = "../error" }
+pouchly-domain = { path = "../domain" }
+pouchly-application = { path = "../application" }
+pouchly-mcp = { path = "../integrations/mcp" }
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+pouchly-test-support = { path = "../test-support" }
+tokio.workspace = true
+async-trait.workspace = true

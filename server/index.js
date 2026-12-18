@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const app = express();
-const PORT = Number(process.env.PORT || 3001);
+const PORT = Number(process.env.PORT || 3000);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const DIST_DIR = path.join(ROOT, "dist");
@@ -17,6 +17,7 @@ const MAX_FILES = 200;
 const API = "https://api.github.com";
 
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 app.use(express.json({ limit: "32kb" }));
 
 const upload = multer({
@@ -260,7 +261,20 @@ app.get("*", (req, res, next) => {
   });
 });
 
-app.listen(PORT, "0.0.0.0", () => {
+const httpServer = app.listen(PORT, "0.0.0.0", () => {
   console.log(`ZIP to GitHub listening on 0.0.0.0:${PORT}`);
   console.log(`Serving frontend from ${DIST_DIR}`);
 });
+
+function shutdown(signal) {
+  console.log(`${signal} received; closing HTTP server...`);
+  httpServer.close((error) => {
+    if (error) {
+      console.error("Error while closing HTTP server:", error);
+      process.exitCode = 1;
+    }
+  });
+}
+
+process.once("SIGTERM", () => shutdown("SIGTERM"));
+process.once("SIGINT", () => shutdown("SIGINT"));

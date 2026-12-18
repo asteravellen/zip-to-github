@@ -33,7 +33,7 @@ function validateArchivePath(value: string) {
 export default function App() {
   const [archive, setArchive] = useState<File | null>(null);
   const [files, setFiles] = useState<PreviewFile[]>([]);
-  const [repository, setRepository] = useState("");
+  const [repository, setRepository tujuan] = useState("");
   const [branch, setBranch] = useState("");
   const [message, setMessage] = useState("Upload ZIP archive");
   const [token, setToken] = useState("");
@@ -160,23 +160,23 @@ export default function App() {
       </header>
 
       <section className="hero">
-        <div className="eyebrow"><span className="pulse" /> SIMPLE GITHUB FILE TRANSFER</div>
-        <h1>Your ZIP.<br /><span>On GitHub.</span></h1>
-        <p className="hero-copy">Upload a ZIP, keep every folder in place, and send the whole project to a repository in one go.</p>
+        <div className="eyebrow"><span className="pulse" /> ZIP UPLOADER · GITHUB</div>
+        <h1>Upload project.<br /><span>Ke GitHub.</span></h1>
+        <p className="hero-copy">Pilih ZIP, pertahankan struktur folder, lalu kirim seluruh project ke repository GitHub.</p>
       </section>
 
       <form className="workspace" onSubmit={submit}>
         <section className="panel upload-panel">
           <div className="section-heading">
-            <div><span className="step">01</span><h2>Choose your archive</h2></div>
+            <div><span className="step">01</span><h2>Pilih file ZIP</h2></div>
             <span className="limit">MAX 20 MB</span>
           </div>
           <label className={`dropzone ${archive ? "has-file" : ""}`}>
             <input type="file" accept=".zip,application/zip" onChange={chooseArchive} disabled={busy} />
             <span className="upload-icon">{archive ? "✓" : "↑"}</span>
-            <strong>{archive ? archive.name : "Tap to select a ZIP file"}</strong>
-            <span>{archive ? `${formatBytes(archive.size)} · Ready to preview` : "Choose from your phone or device storage"}</span>
-            <span className="browse-button">{archive ? "Choose another ZIP" : "Browse files"}</span>
+            <strong>{archive ? archive.name : "Ketuk untuk memilih file ZIP"}</strong>
+            <span>{archive ? `${formatBytes(archive.size)} · Ready to preview` : "Pilih dari penyimpanan perangkat kamu"}</span>
+            <span className="browse-button">{archive ? "Choose another ZIP" : "Pilih file"}</span>
           </label>
 
           {files.length > 0 && (
@@ -202,33 +202,33 @@ export default function App() {
 
         <section className="panel destination-panel">
           <div className="section-heading">
-            <div><span className="step">02</span><h2>GitHub destination</h2></div>
+            <div><span className="step">02</span><h2>Tujuan repository</h2></div>
             <span className="private-note">TOKEN STAYS TEMPORARY</span>
           </div>
-          <label className="field-label" htmlFor="repository">Repository</label>
-          <div className="input-wrap repo-input"><span className="input-prefix">github.com /</span><input id="repository" value={repository} onChange={(e) => setRepository(e.target.value)} placeholder="username/repository" autoCapitalize="none" autoCorrect="off" disabled={busy} /></div>
+          <label className="field-label" htmlFor="repository">Repository tujuan</label>
+          <div className="input-wrap repo-input"><span className="input-prefix">github.com /</span><input id="repository" value={repository} onChange={(e) => setRepository tujuan(e.target.value)} placeholder="username/nama-repo" autoCapitalize="none" autoCorrect="off" disabled={busy} /></div>
           <div className="field-grid">
             <label><span className="field-label">Branch <em>optional</em></span><input value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="main or feature/new-page" autoCapitalize="none" disabled={busy} /></label>
-            <label><span className="field-label">Commit message</span><input value={message} onChange={(e) => setMessage(e.target.value)} maxLength={120} disabled={busy} /></label>
+            <label><span className="field-label">Pesan commit</span><input value={message} onChange={(e) => setMessage(e.target.value)} maxLength={120} disabled={busy} /></label>
           </div>
-          <label className="field-label token-label" htmlFor="token">GitHub personal access token</label>
+          <label className="field-label token-label" htmlFor="token">GitHub access token</label>
           <div className="input-wrap token-wrap">
             <span className="token-symbol">●</span>
             <input id="token" type={showToken ? "text" : "password"} value={token} onChange={(e) => setToken(e.target.value)} placeholder="github_pat_••••••••••••••••" autoComplete="off" autoCapitalize="none" disabled={busy} />
             <button type="button" className="reveal" onClick={() => setShowToken(!showToken)} disabled={busy}>{showToken ? "Hide" : "Show"}</button>
           </div>
           <p className="helper">Use a fine-grained token with <b>Contents: Read and write</b> access to the destination repository.</p>
-          <a className="token-help" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">Create a fine-grained token <span>↗</span></a>
+          <a className="token-help" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">Buat fine-grained token <span>↗</span></a>
         </section>
 
         {error && <div className="alert error-alert" role="alert"><span>!</span><p>{error}</p></div>}
-        {result && <div className="alert success-alert" role="status"><span>✓</span><div><strong>Upload complete</strong><p>{result.uploadedFiles} files sent to {result.repository} · branch {result.branch}</p><small>{result.note}</small><a href={result.commitUrl} target="_blank" rel="noreferrer">View commit ↗</a></div></div>}
+        {result && <div className="alert success-alert" role="status"><span>✓</span><div><strong>Upload berhasil!</strong><p>{result.uploadedFiles} files sent to {result.repository} · branch {result.branch}</p><small>{result.note}</small><a href={result.commitUrl} target="_blank" rel="noreferrer">Lihat commit ↗</a></div></div>}
         {busy && <div className="progress-line" role="status"><span className="spinner" />{progress}</div>}
 
         <button className="submit-button" type="submit" disabled={busy || !archive || !files.length}>
-          {busy ? "Uploading…" : <>Upload to GitHub <span>↗</span></>}
+          {busy ? "Uploading…" : <>Upload ke GitHub <span>↗</span></>}
         </button>
-        <p className="security-foot"><span>♢</span> Your token is used for this request only and is never saved in the app.</p>
+        <p className="security-foot"><span>♢</span> Token hanya digunakan saat request dan tidak disimpan oleh aplikasi.</p>
       </form>
 
       <footer className="footer">

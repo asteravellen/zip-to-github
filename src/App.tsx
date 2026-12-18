@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { ChangeEvent, FormEvent, useMemo, useState } from "react";
 import JSZip from "jszip";
 
@@ -165,21 +166,19 @@ export default function App() {
       body.append("branch", branch.trim());
       body.append("message", message.trim() || "Upload ZIP archive");
       body.append("token", token.trim());
+      body.append("stripRoot", String(stripRoot));
 
-      const response = await fetch(`${API_BASE}/api/upload`, { method: "POST", body });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || `Upload gagal (HTTP ${response.status}).`);
+      const data = await uploadArchive(body, setUploadPercent);
+      setUploadPercent(100);
       setResult(data);
       setProgress("");
+      setUploadPercent(0);
       setToken("");
       setShowToken(false);
     } catch (e) {
       const message = e instanceof Error ? e.message : "Upload gagal. Coba lagi.";
-      setError(
-        message === "Failed to fetch" || message === "Load failed"
-          ? "Tidak bisa terhubung ke server upload. Buka alamat server /api/health, tunggu sampai server aktif, lalu coba lagi. Jika frontend dan backend berbeda, atur VITE_API_URL ke alamat backend SnapDeploy."
-          : message
-      );
+      setError(message);
+      setUploadPercent(0);
       setProgress("");
     } finally {
       setBusy(false);

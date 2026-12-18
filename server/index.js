@@ -40,8 +40,8 @@ const upload = multer({
   limits: {
     fileSize: MAX_ZIP_BYTES,
     files: 1,
-    fields: 4,
-    parts: 5,
+    fields: 5,
+    parts: 6,
     fieldSize: 1024,
     fieldNameSize: 100,
     fieldArrayIndexLimit: 10,
@@ -171,7 +171,7 @@ function declaredSize(entry) {
   return { size, compressed };
 }
 
-async function inspectArchive(buffer) {
+async function inspectArchive(buffer, stripRoot = false) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 4 || buffer[0] !== 0x50 || buffer[1] !== 0x4b) {
     throw new Error("The selected file is not a valid ZIP archive.");
   }
@@ -234,6 +234,22 @@ async function inspectArchive(buffer) {
     if (actualTotal > MAX_TOTAL_BYTES) throw new Error("The extracted ZIP is larger than the 50 MB total limit.");
     prepared.push({ path: item.path, content });
   }
+  if (stripRoot && prepared.length) {
+    const firstSegments = prepared.map((file) => file.path.split("/"));
+    const root = firstSegments[0][0];
+    const canStrip = firstSegments.every((parts) => parts.length > 1 && parts[0] === root);
+    if (canStrip) {
+      const stripped = prepared.map((file) => ({ ...file, path: file.path.slice(root.length + 1) }));
+      const paths = new Set();
+      for (const file of stripped) {
+        if (!file.path || paths.has(file.path)) {
+          throw new Error("Removing the top-level folder creates duplicate or empty file paths.");
+        }
+        paths.add(file.path);
+      }
+      return stripped;
+    }
+  }
   return prepared;
 }
 
@@ -247,12 +263,13 @@ app.post("/api/upload", rateLimitUpload, upload.single("archive"), async (req, r
     const repositoryInput = String(req.body?.repository || "").trim();
     const branchInput = String(req.body?.branch || "").trim();
     const message = String(req.body?.message || "Upload ZIP archive").trim().slice(0, 120) || "Upload ZIP archive";
+    const stripRoot = req.body?.stripRoot === "true";
 
     if (!token) return res.status(400).json({ error: "Enter a GitHub token." });
     if (!req.file) return res.status(400).json({ error: "Choose a ZIP file first." });
 
     const target = parseRepo(repositoryInput);
-    const files = await inspectArchive(req.file.buffer);
+    const files = await inspectArchive(req.file.buffer, stripRoot);
     const repoInfo = await github(token, `/repos/${target.full}`);
     const defaultBranch = repoInfo.default_branch || "main";
     const branch = validateBranch(branchInput, defaultBranch);
@@ -353,9 +370,10 @@ app.post("/api/upload", rateLimitUpload, upload.single("archive"), async (req, r
       uploadedFiles: files.length,
       commit: verification.sha || firstCommitSha,
       commitUrl: verification.html_url || `https://github.com/${target.full}/commit/${firstCommitSha}`,
-      note: isEmptyRepo && files.length > 1
-        ? "Empty repository initialized; all remaining files were committed afterward."
-        : "Files uploaded successfully."
+      note: [
+        isEmptyRepo && files.length > 1 ? "Empty repository initialized; all remaining files were committed afterward." : "Files uploaded successfully.",
+        stripRoot ? "Top-level folder was removed when the ZIP had one shared wrapper folder." : "ZIP folder paths were preserved."
+      ].join(" ")
     });
   } catch (error) {
     const status = error.status && error.status >= 400 && error.status < 500

@@ -10,6 +10,35 @@ const MAX_FILES = 200;
 const MAX_COMPRESSION_RATIO = 100;
 const API_BASE = (import.meta.env.VITE_API_URL || window.location.origin).replace(/\/$/, "");
 
+function getUploadPaths(files: PreviewFile[], stripRoot: boolean) {
+  if (!stripRoot || !files.length) return files;
+  const parts = files.map((file) => file.path.split("/"));
+  const root = parts[0][0];
+  if (!parts.every((item) => item.length > 1 && item[0] === root)) return files;
+  return files.map((file) => ({ ...file, path: file.path.slice(root.length + 1) }));
+}
+
+function uploadArchive(body: FormData, onProgress: (percent: number) => void) {
+  return new Promise<any>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", `${API_BASE}/api/upload`);
+    request.timeout = 180000;
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+    };
+    request.onload = () => {
+      let data: any = {};
+      try { data = request.responseText ? JSON.parse(request.responseText) : {}; } catch { /* handled below */ }
+      if (request.status >= 200 && request.status < 300) resolve(data);
+      else reject(new Error(data.error || `Upload gagal (HTTP ${request.status}).`));
+    };
+    request.onerror = () => reject(new Error("Tidak bisa terhubung ke server upload. Periksa koneksi atau status server, lalu coba lagi."));
+    request.ontimeout = () => reject(new Error("Upload melewati batas waktu 3 menit. Periksa repository sebelum mencoba lagi."));
+    request.onabort = () => reject(new Error("Upload dibatalkan."));
+    request.send(body);
+  });
+}
+
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -39,12 +68,16 @@ export default function App() {
   const [message, setMessage] = useState("Upload arsip ZIP");
   const [token, setToken] = useState("");
   const [showToken, setShowToken] = useState(false);
+  const [stripRoot, setStripRoot] = useState(false);
+  const [uploadPercent, setUploadPercent] = useState(0);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<{ repository: string; branch: string; uploadedFiles: number; commitUrl: string; note: string } | null>(null);
 
   const totalSize = useMemo(() => files.reduce((sum, file) => sum + file.size, 0), [files]);
+  const previewFiles = useMemo(() => getUploadPaths(files, stripRoot), [files, stripRoot]);
+  const rootWasStripped = previewFiles !== files;
 
   async function chooseArchive(event: ChangeEvent<HTMLInputElement>) {
     const selected = event.target.files?.[0] || null;
@@ -192,7 +225,7 @@ export default function App() {
                 <span className="ready-pill"><i /> READY</span>
               </div>
               <div className="file-list">
-                {files.slice(0, 8).map((file) => (
+                {previewFiles.slice(0, 8).map((file) => (
                   <div className="file-row" key={file.path}>
                     <span className="file-symbol">▤</span>
                     <span className="file-path">{file.path}</span>
@@ -201,7 +234,7 @@ export default function App() {
                 ))}
                 {files.length > 8 && <div className="more-files">+ {files.length - 8} more files</div>}
               </div>
-              <p className="preserve-note"><span>↳</span> Struktur folder akan tetap dipertahankan.</p>
+              <p className="preserve-note"><span>↳</span> {stripRoot && rootWasStripped ? "Folder pembungkus teratas dilepas; isi ZIP akan masuk langsung ke root repo." : "Struktur folder ZIP akan tetap dipertahankan."}</p>
             </div>
           )}
         </section>
@@ -223,13 +256,13 @@ export default function App() {
             <input id="token" type={showToken ? "text" : "password"} value={token} onChange={(e) => setToken(e.target.value)} placeholder="github_pat_••••••••••••••••" autoComplete="off" autoCapitalize="none" disabled={busy} />
             <button type="button" className="reveal" onClick={() => setShowToken(!showToken)} disabled={busy}>{showToken ? "Hide" : "Show"}</button>
           </div>
-          <p className="helper">Gunakan token fine-grained dengan <b>Contents: Read and write</b> untuk repository tujuan.</p>
+          <p className="helper">Gunakan token fine-grained dengan <b>Contents: Read and write</b> untuk repository tujuan.</p>\n          <label className="option-row"><input type="checkbox" checked={stripRoot} onChange={(e) => setStripRoot(e.target.checked)} disabled={busy || !files.length} /><span><strong>Lepas folder pembungkus teratas</strong><small>Jika semua file berada di satu folder utama, upload isinya langsung ke root repository.</small></span></label>\n          <p className="overwrite-note">File dengan path yang sama di repository akan diperbarui. File lain yang sudah ada tidak dihapus.</p>
           <a className="token-help" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">Buat token fine-grained <span>↗</span></a>
         </section>
 
         {error && <div className="alert error-alert" role="alert"><span>!</span><p>{error}</p></div>}
         {result && <div className="alert success-alert" role="status"><span>✓</span><div><strong>Upload berhasil!</strong><p>{result.uploadedFiles} files sent to {result.repository} · branch {result.branch}</p><small>{result.note}</small><a href={result.commitUrl} target="_blank" rel="noreferrer">Lihat commit ↗</a></div></div>}
-        {busy && <div className="progress-line" role="status"><span className="spinner" />{progress}</div>}
+        {busy && <div className="progress-line" role="status"><span className="spinner" /><span>{uploadPercent >= 99 ? "File terkirim; GitHub sedang membuat commit…" : `Mengirim arsip… ${uploadPercent}%`}<span className="progress-track"><i style={{ width: `${uploadPercent}%` }} /></span></span></div>}
 
         <button className="submit-button" type="submit" disabled={busy || !archive || !files.length}>
           {busy ? "Sedang mengunggah…" : <>Upload ke GitHub <span>↗</span></>}

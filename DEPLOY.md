@@ -40,5 +40,6 @@ No GitHub token is required as a deployment environment variable. Each user supp
 - Individual file: 8 MB maximum
 - Compression ratio: 100:1 maximum
 - Upload rate: 5 attempts per IP per 15 minutes
+- Upload request timeout: 3 minutes
 
 GitHub API permissions, rate limits, repository rules, and platform ingress limits still apply. A DNS resolution error for the generated hostname must be fixed by the hosting platform/domain assignment; changing application source code cannot create a DNS record.

@@ -54,4 +54,4 @@ The Express server serves the built frontend and API from the same origin. It li
 
 ## Notes
 
-The uploader preserves paths inside the ZIP. If the archive contains one top-level wrapper folder, that folder is preserved too. The preview lists archive contents without extracting file data in the browser.
+The uploader preserves paths inside the ZIP by default. You can optionally remove one shared top-level wrapper folder so the project contents land directly in the repository root. The preview lists the resulting paths before upload. Upload progress is shown while the archive is sent; GitHub commit processing may continue after the transfer reaches 100%.

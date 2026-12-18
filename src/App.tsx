@@ -8,6 +8,7 @@ const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_FILES = 200;
 const MAX_COMPRESSION_RATIO = 100;
+const API_BASE = (import.meta.env.VITE_API_URL || window.location.origin).replace(/\\/$/, "");
 
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -132,7 +133,7 @@ export default function App() {
       body.append("message", message.trim() || "Upload ZIP archive");
       body.append("token", token.trim());
 
-      const response = await fetch("/api/upload", { method: "POST", body });
+      const response = await fetch(`${API_BASE}/api/upload`, { method: "POST", body });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || `Upload gagal (HTTP ${response.status}).`);
       setResult(data);
@@ -140,7 +141,12 @@ export default function App() {
       setToken("");
       setShowToken(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Upload gagal. Coba lagi.");
+      const message = e instanceof Error ? e.message : "Upload gagal. Coba lagi.";
+      setError(
+        message === "Failed to fetch" || message === "Load failed"
+          ? "Tidak bisa terhubung ke server upload. Buka alamat server /api/health, tunggu sampai server aktif, lalu coba lagi. Jika frontend dan backend berbeda, atur VITE_API_URL ke alamat backend SnapDeploy."
+          : message
+      );
       setProgress("");
     } finally {
       setBusy(false);

@@ -130,6 +130,8 @@ app.post("/api/upload", upload.single("archive"), async (req, res) => {
     const files = await inspectArchive(req.file.buffer);
     const repoInfo = await github(token, `/repos/${target.full}`);
     const branch = branchInput || repoInfo.default_branch || "main";
+    const isEmptyRepo = Number(repoInfo.size || 0) === 0;
+    if (isEmptyRepo && branch !== (repoInfo.default_branch || "main")) throw new Error("For an empty repository, use its default branch.");
     if (!/^[A-Za-z0-9._-]+$/.test(branch)) throw new Error("For now, branch names may contain letters, numbers, dots, underscores, and hyphens only.");
 
     let ref = null;
@@ -156,7 +158,7 @@ app.post("/api/upload", upload.single("archive"), async (req, res) => {
         body: JSON.stringify({
           message,
           content: first.content.toString("base64"),
-          branch
+          ...(isEmptyRepo ? {} : { branch })
         })
       });
       firstCommitSha = created.commit.sha;

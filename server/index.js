@@ -94,7 +94,7 @@ function validateBranch(value, fallback) {
     branch.includes("..") ||
     branch.includes("@{") ||
     branch.includes("//") ||
-    branch.split("").some((char) => " ~^:?*[]\\\\\\".includes(char)) ||
+    branch.split("").some((char) => " ~^:?*[]".includes(char) || char.charCodeAt(0) === 92) ||
     branch.split("/").some((part) => !part || part.startsWith(".") || part.endsWith(".lock"))
   ) {
     throw new Error("Invalid branch name. Use a valid Git branch name, such as main or feature/my-change.");

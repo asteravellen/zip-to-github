@@ -8,7 +8,7 @@ const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_FILES = 200;
 const MAX_COMPRESSION_RATIO = 100;
-const API_BASE = (import.meta.env.VITE_API_URL || window.location.origin).replace(/\\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_URL || window.location.origin).replace(/\/$/, "");
 
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;

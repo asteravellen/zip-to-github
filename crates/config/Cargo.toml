@@ -1,9 +1,0 @@
-[package]
-name = "pouchly-config"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-
-[dependencies]
-pouchly-error = { path = "../error" }
-serde.workspace = true

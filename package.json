@@ -1,24 +1,33 @@
 {
-  "name": "pouchly",
+  "name": "zip-to-github",
+  "version": "1.0.0",
   "private": true,
-  "version": "0.1.0",
-  "packageManager": "pnpm@9.12.0",
+  "type": "module",
   "engines": {
-    "node": ">=18.18.0"
+    "node": ">=20"
   },
   "scripts": {
-    "build": "turbo run build",
-    "dev": "turbo run dev",
-    "lint": "turbo run lint",
-    "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
-    "verify:architecture": "python3 tools/scripts/verify_architecture.py",
-    "verify:sqlite": "python3 tools/database/verify_sqlite.py",
-    "verify:contracts": "node tests/contract/verify_contracts.mjs",
-    "verify:all": "npm run verify:architecture && npm run verify:sqlite && npm run verify:contracts"
+    "dev": "concurrently \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "node --watch server/index.js",
+    "dev:client": "vite --host 0.0.0.0",
+    "build": "npm run check && vite build",
+    "start": "node server/index.js",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "jszip": "^3.10.1",
+    "multer": "2.5.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "turbo": "^2.1.3",
-    "typescript": "^5.6.2"
+    "@types/node": "^22.13.4",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
   }
 }

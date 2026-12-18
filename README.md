@@ -1,20 +1,57 @@
-# Pouchly Full Stack
+# ZIP to GitHub
 
-Modular full-stack AI application implementing the Pouchly 100-module blueprint across Desktop (Slint), Android, Web (Next.js), Backend API & Worker (Axum/Tokio), Multi-provider AI Gateway, MCP Tool Execution, File Processing, PostgreSQL/SQLite Storage, and Cross-device Synchronization.
+A mobile-friendly web app that uploads a ZIP archive into a GitHub repository while preserving its folder structure.
 
-## Verified Commands (No External Dependencies)
+## Stack
+
+- React + TypeScript + Vite
+- Node.js + Express
+- JSZip for ZIP inspection
+- GitHub REST Git Database API for batched commits
+
+## Requirements
+
+- Node.js 20+
+- A GitHub fine-grained personal access token with **Contents: Read and write** permission for the destination repository.
+
+## Run locally
+
 ```bash
-python3 tools/scripts/verify_architecture.py
-python3 tools/database/verify_sqlite.py
-node tests/contract/verify_contracts.mjs
+npm install
+npm run dev
 ```
 
-## Full Build Commands (Requires Rust 1.80+ & pnpm 9+)
+Open http://localhost:5173. Vite proxies API requests to the Express server on port 3000.
+
+## Production
+
 ```bash
-cargo test --workspace --exclude pouchly-client
-cargo run -p pouchly-api
-cargo run -p pouchly-worker
-pnpm install && pnpm build
+npm install
+npm run check
+npm run build
+npm start
 ```
 
-See [docs/STATUS.md](docs/STATUS.md) for the exact per-phase implementation and verification status.
+The Express server serves the built frontend and API from the same origin. It listens on `0.0.0.0` and uses the hosting platform's `PORT` environment variable.
+
+## Upload limits
+
+- ZIP archive: 20 MB
+- Files per archive: 200
+- Total extracted content: 50 MB
+- Individual file: 8 MB
+- Compression ratio: 100:1 maximum
+- Upload attempts: 5 per IP per 15 minutes
+
+## Security
+
+- The GitHub token is sent only with the upload request and is not stored in a database, browser storage, or logs.
+- Use a fine-grained token scoped only to the destination repository, with Contents read/write permission.
+- ZIP paths, absolute paths, traversal paths, control characters, duplicate paths, and symbolic links are rejected.
+- Declared uncompressed sizes and compression ratios are checked before extraction; actual extracted sizes are checked again.
+- Upload size, field count, file count, and request rate are limited.
+- Existing repository files are not deleted. Files with matching paths are replaced; other files remain unchanged.
+
+## Notes
+
+The uploader preserves paths inside the ZIP. If the archive contains one top-level wrapper folder, that folder is preserved too. The preview lists archive contents without extracting file data in the browser.

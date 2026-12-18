@@ -35,7 +35,7 @@ The Express server serves the built frontend and the API from the same origin. S
 
 ## Upload limits
 
-The initial version limits each ZIP to 40 MB, 300 files, 150 MB total extracted content, and 20 MB per individual file. These are conservative application limits, not GitHub-wide limits. GitHub also has its own API and Git object limits.
+The initial version limits each ZIP to 20 MB, 200 files, 50 MB total extracted content, and 8 MB per individual file. These are conservative application limits, not GitHub-wide limits. GitHub also has its own API and Git object limits.
 
 ## Security
 

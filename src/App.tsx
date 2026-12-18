@@ -36,8 +36,8 @@ export default function App() {
       setArchive(null);
       return;
     }
-    if (selected.size > 40 * 1024 * 1024) {
-      setError("Ukuran ZIP maksimal 40 MB.");
+    if (selected.size > 20 * 1024 * 1024) {
+      setError("Ukuran ZIP maksimal 20 MB.");
       setArchive(null);
       return;
     }
@@ -51,7 +51,7 @@ export default function App() {
         }
       }
       if (!entries.length) throw new Error("ZIP ini tidak berisi file.");
-      if (entries.length > 300) throw new Error("Maksimal 300 file per ZIP.");
+      if (entries.length > 200) throw new Error("Maksimal 200 file per ZIP.");
       setFiles(entries);
     } catch (e) {
       setError(e instanceof Error ? e.message : "ZIP tidak dapat dibaca.");

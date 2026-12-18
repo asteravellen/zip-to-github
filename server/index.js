@@ -31,7 +31,9 @@ const upload = multer({
     fields: 4,
     parts: 5,
     fieldSize: 1024,
-    fieldNameSize: 100
+    fieldNameSize: 100,
+    fieldArrayIndexLimit: 10,
+    fieldNestingDepth: 1
   },
   fileFilter: (_req, file, callback) => {
     const nameLooksLikeZip = /\.zip$/i.test(file.originalname || "");

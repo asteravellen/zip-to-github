@@ -88,7 +88,7 @@ async function inspectArchive(buffer) {
     if (seen.has(filePath)) throw new Error(`Duplicate path in ZIP: ${filePath}`);
     seen.add(filePath);
 
-    const unixMode = (entry as any).unixPermissions;
+    const unixMode = entry.unixPermissions;
     if (typeof unixMode === "number" && (unixMode & 0o170000) === 0o120000) {
       throw new Error(`Symbolic links are not supported: ${filePath}`);
     }
@@ -130,12 +130,13 @@ app.post("/api/upload", upload.single("archive"), async (req, res) => {
     const files = await inspectArchive(req.file.buffer);
     const repoInfo = await github(token, `/repos/${target.full}`);
     const branch = branchInput || repoInfo.default_branch || "main";
+    if (!/^[A-Za-z0-9._-]+$/.test(branch)) throw new Error("For now, branch names may contain letters, numbers, dots, underscores, and hyphens only.");
 
     let ref = null;
     let currentCommit = null;
     let baseTree = null;
     try {
-      ref = await github(token, `/repos/${target.full}/git/ref/heads/${encodeURIComponent(branch).replaceAll("%2F", "%252F")}`);
+      ref = await github(token, `/repos/${target.full}/git/ref/heads/${encodeURIComponent(branch)}`);
       currentCommit = await github(token, `/repos/${target.full}/git/commits/${ref.object.sha}`);
       baseTree = currentCommit.tree.sha;
     } catch (error) {
@@ -227,6 +228,11 @@ app.post("/api/upload", upload.single("archive"), async (req, res) => {
     const status = error.status && error.status >= 400 && error.status < 500 ? error.status : 500;
     res.status(status).json({ error: error.message || "Upload failed. Please try again." });
   }
+});
+
+app.use((error, _req, res, _next) => {
+  const message = error?.code === "LIMIT_FILE_SIZE" ? "ZIP is larger than the 40 MB upload limit." : (error?.message || "Request failed.");
+  res.status(400).json({ error: message });
 });
 
 app.use(express.static(path.join(ROOT, "dist")));

@@ -8,6 +8,8 @@ const app = express();
 const PORT = Number(process.env.PORT || 3001);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
+const DIST_DIR = path.join(ROOT, "dist");
+const INDEX_FILE = path.join(DIST_DIR, "index.html");
 const MAX_ZIP_BYTES = 20 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
@@ -114,7 +116,7 @@ async function inspectArchive(buffer) {
   return prepared;
 }
 
-app.get("/api/health", (_req, res) => res.json({ ok: true, service: "zip-to-github" }));
+app.get(["/api/health", "/healthz"], (_req, res) => res.status(200).json({ ok: true, service: "zip-to-github" }));
 
 app.post("/api/upload", upload.single("archive"), async (req, res) => {
   try {
@@ -237,11 +239,28 @@ app.use((error, _req, res, _next) => {
   res.status(400).json({ error: message });
 });
 
-app.use(express.static(path.join(ROOT, "dist")));
-app.get("*", (_req, res) => {
-  res.sendFile(path.join(ROOT, "dist", "index.html"));
+app.use(express.static(DIST_DIR, { index: false, fallthrough: true, maxAge: "1h" }));
+
+// Serve the Vite entry explicitly so the homepage does not depend on static
+// middleware index-file defaults or the platform working directory.
+app.get("/", (_req, res) => {
+  res.sendFile(INDEX_FILE, (error) => {
+    if (error && !res.headersSent) {
+      res.status(503).type("text/plain").send("Frontend build is missing. Check that `npm run build` runs before `npm start`.");
+    }
+  });
+});
+
+app.get("*", (req, res, next) => {
+  if (req.method !== "GET" || !req.accepts("html")) return next();
+  res.sendFile(INDEX_FILE, (error) => {
+    if (error && !res.headersSent) {
+      res.status(503).type("text/plain").send("Frontend build is missing. Check that `npm run build` runs before `npm start`.");
+    }
+  });
 });
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`ZIP to GitHub running on port ${PORT}`);
+  console.log(`ZIP to GitHub listening on 0.0.0.0:${PORT}`);
+  console.log(`Serving frontend from ${DIST_DIR}`);
 });

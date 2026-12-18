@@ -21,6 +21,18 @@ const uploadAttempts = new Map();
 
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
+
+// Allow the UI to call this API even if SnapDeploy serves it from a
+// separate frontend origin. No cookies are used; the GitHub token is
+// supplied per request in the request body.
+app.use((req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
+});
+
 app.use(express.json({ limit: "32kb", strict: true }));
 
 const upload = multer({

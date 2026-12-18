@@ -72,7 +72,6 @@ export default function App() {
   const [stripRoot, setStripRoot] = useState(false);
   const [uploadPercent, setUploadPercent] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<{ repository: string; branch: string; uploadedFiles: number; commitUrl: string; note: string } | null>(null);
 
@@ -158,7 +157,6 @@ export default function App() {
     if (!token.trim()) return setError("Masukkan GitHub token.");
 
     setBusy(true);
-    setProgress("Membaca arsip dan mengirim file ke GitHub…");
     try {
       const body = new FormData();
       body.append("archive", archive);
@@ -171,7 +169,6 @@ export default function App() {
       const data = await uploadArchive(body, setUploadPercent);
       setUploadPercent(100);
       setResult(data);
-      setProgress("");
       setUploadPercent(0);
       setToken("");
       setShowToken(false);
@@ -179,7 +176,6 @@ export default function App() {
       const message = e instanceof Error ? e.message : "Upload gagal. Coba lagi.";
       setError(message);
       setUploadPercent(0);
-      setProgress("");
     } finally {
       setBusy(false);
     }

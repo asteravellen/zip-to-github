@@ -1,0 +1,15 @@
+[package]
+name = "pouchly-security"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pouchly-error = { path = "../error" }
+sha2.workspace = true
+hmac.workspace = true
+hex.workspace = true
+base64.workspace = true
+rand.workspace = true
+url.workspace = true
+serde.workspace = true

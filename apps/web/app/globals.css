@@ -1,0 +1,3 @@
+@import "@pouchly/ui-tokens/tokens.css";
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--pouchly-bg); color: var(--pouchly-text); }

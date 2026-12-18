@@ -1,0 +1,7 @@
+{
+  "id": "conv_fixture_1",
+  "workspace_id": "ws_demo",
+  "title": "Sample Fixture",
+  "provider_id": "gemini",
+  "model_id": "gemini-2.5-flash"
+}

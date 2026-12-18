@@ -1,0 +1,12 @@
+[package]
+name = "pouchly-files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pouchly-error = { path = "../error" }
+pouchly-domain = { path = "../domain" }
+pouchly-application = { path = "../application" }
+pouchly-security = { path = "../security" }
+chrono.workspace = true

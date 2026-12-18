@@ -1,0 +1,11 @@
+[package]
+name = "pouchly-test-support"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pouchly-error = { path = "../error" }
+pouchly-domain = { path = "../domain" }
+pouchly-application = { path = "../application" }
+async-trait.workspace = true

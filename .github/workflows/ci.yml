@@ -1,40 +1,49 @@
-name: CI
-
+name: Pouchly CI
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
-
-permissions:
-  contents: read
 
 jobs:
-  build-and-smoke-test:
+  verify-static:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          node-version: 22
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-      - name: Build frontend and type-check
-        run: npm run build
-      - name: Smoke-test production server
-        shell: bash
-        run: |
-          set -euo pipefail
-          PORT=4173 npm start > /tmp/zip-to-github.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
-          for attempt in {1..20}; do
-            if curl --fail --silent http://127.0.0.1:4173/api/health > /tmp/health.json; then
-              break
-            fi
-            sleep 1
-          done
-          grep -q '"ok":true' /tmp/health.json
-          curl --fail --silent http://127.0.0.1:4173/ | grep -q 'id="root"'
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: python3 tools/scripts/verify_architecture.py
+      - run: python3 tools/database/verify_sqlite.py
+      - run: python3 tests/integration/sqlite_e2e.py
+      - run: python3 tests/integration/sqlite_restart_8ports.py
+      - run: python3 tests/security/security_checks.py
+      - run: node tests/contract/verify_contracts.mjs
+
+  rust-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.80.0
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo test --workspace --exclude pouchly-client
+
+  web-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm build

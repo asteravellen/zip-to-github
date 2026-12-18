@@ -10,34 +10,96 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const DIST_DIR = path.join(ROOT, "dist");
 const INDEX_FILE = path.join(DIST_DIR, "index.html");
+
 const MAX_ZIP_BYTES = 20 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_FILES = 200;
+const MAX_COMPRESSION_RATIO = 100;
 const API = "https://api.github.com";
+const uploadAttempts = new Map();
 
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
-app.use(express.json({ limit: "32kb" }));
+app.use(express.json({ limit: "32kb", strict: true }));
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_ZIP_BYTES, files: 1 }
+  limits: {
+    fileSize: MAX_ZIP_BYTES,
+    files: 1,
+    fields: 4,
+    parts: 5,
+    fieldSize: 1024,
+    fieldNameSize: 100
+  },
+  fileFilter: (_req, file, callback) => {
+    const nameLooksLikeZip = /\.zip$/i.test(file.originalname || "");
+    const mimeLooksLikeZip = [
+      "application/zip",
+      "application/x-zip-compressed",
+      "application/octet-stream"
+    ].includes(file.mimetype);
+    callback(nameLooksLikeZip && mimeLooksLikeZip ? null : new Error("Choose a valid .zip archive."), nameLooksLikeZip && mimeLooksLikeZip);
+  }
 });
 
+function rateLimitUpload(req, res, next) {
+  const now = Date.now();
+  const windowMs = 15 * 60 * 1000;
+  const maxAttempts = 5;
+  for (const [key, value] of uploadAttempts) {
+    if (value.resetAt <= now) uploadAttempts.delete(key);
+  }
+  const key = req.ip || req.socket.remoteAddress || "unknown";
+  const current = uploadAttempts.get(key);
+  if (!current || current.resetAt <= now) {
+    uploadAttempts.set(key, { count: 1, resetAt: now + windowMs });
+    return next();
+  }
+  if (current.count >= maxAttempts) {
+    res.set("Retry-After", String(Math.ceil((current.resetAt - now) / 1000)));
+    return res.status(429).json({ error: "Too many upload attempts. Try again in 15 minutes." });
+  }
+  current.count += 1;
+  return next();
+}
+
 function cleanPath(input) {
-  const normalized = input.replaceAll("\\", "/");
+  const normalized = String(input).replaceAll("\\", "/");
   if (!normalized || normalized.startsWith("/") || /^[a-zA-Z]:/.test(normalized)) {
     throw new Error("ZIP contains an absolute or empty file path.");
   }
-  const parts = normalized.split("/").filter(Boolean);
-  if (parts.some((part) => part === "." || part === ".." || part.includes("\0"))) {
-    throw new Error("ZIP contains an unsafe path.");
+  if (/[\u0000-\u001f\u007f]/.test(normalized)) {
+    throw new Error("ZIP contains a file path with control characters.");
   }
-  if (parts[0]?.toLowerCase() === ".git") {
+  const parts = normalized.split("/");
+  if (parts.some((part) => !part || part === "." || part === "..")) {
+    throw new Error("ZIP contains an unsafe file path.");
+  }
+  if (parts.some((part) => part.toLowerCase() === ".git")) {
     throw new Error("ZIP must not contain a .git directory.");
   }
   return parts.join("/");
+}
+
+function validateBranch(value, fallback) {
+  const branch = String(value || fallback || "main").trim();
+  if (
+    !branch ||
+    branch.startsWith("-") ||
+    branch.startsWith("/") ||
+    branch.endsWith("/") ||
+    branch.endsWith(".") ||
+    branch.includes("..") ||
+    branch.includes("@{") ||
+    branch.includes("//") ||
+    /[\s~^:?*\\[\\]\\\\]/.test(branch) ||
+    branch.split("/").some((part) => !part || part.startsWith(".") || part.endsWith(".lock"))
+  ) {
+    throw new Error("Invalid branch name. Use a valid Git branch name, such as main or feature/my-change.");
+  }
+  return branch;
 }
 
 function githubHeaders(token) {
@@ -50,16 +112,27 @@ function githubHeaders(token) {
 }
 
 async function github(token, endpoint, options = {}) {
-  const response = await fetch(`${API}${endpoint}`, {
-    ...options,
-    headers: { ...githubHeaders(token), ...(options.headers || {}) }
-  });
-  const text = await response.text();
+  let response;
+  try {
+    response = await fetch(`${API}${endpoint}`, {
+      ...options,
+      headers: { ...githubHeaders(token), ...(options.headers || {}) },
+      signal: AbortSignal.timeout(20000)
+    });
+  } catch (error) {
+    if (error.name === "TimeoutError" || error.name === "AbortError") {
+      throw new Error("GitHub API timed out. Check your connection and try again.");
+    }
+    throw new Error("Could not connect to GitHub. Try again in a moment.");
+  }
+
+  const responseText = await response.text();
   let data;
-  try { data = text ? JSON.parse(text) : {}; } catch { data = { message: text }; }
+  try { data = responseText ? JSON.parse(responseText) : {}; }
+  catch { data = { message: responseText }; }
+
   if (!response.ok) {
-    const message = data?.message || `GitHub returned HTTP ${response.status}`;
-    const error = new Error(message);
+    const error = new Error(data?.message || `GitHub returned HTTP ${response.status}`);
     error.status = response.status;
     throw error;
   }
@@ -68,26 +141,45 @@ async function github(token, endpoint, options = {}) {
 
 function parseRepo(value) {
   const match = String(value || "").trim().match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/);
-  if (!match) throw new Error("Repository must use the format owner/repository.");
+  if (!match || match[1] === "." || match[1] === ".." || match[2] === "." || match[2] === "..") {
+    throw new Error("Repository must use the format owner/repository.");
+  }
   return { owner: match[1], repo: match[2], full: `${match[1]}/${match[2]}` };
 }
 
+function declaredSize(entry) {
+  const size = entry?._data?.uncompressedSize;
+  const compressed = entry?._data?.compressedSize;
+  if (!Number.isSafeInteger(size) || size < 0 || !Number.isSafeInteger(compressed) || compressed < 0) {
+    throw new Error("ZIP contains an entry with invalid size metadata.");
+  }
+  return { size, compressed };
+}
+
 async function inspectArchive(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 4 || buffer[0] !== 0x50 || buffer[1] !== 0x4b) {
+    throw new Error("The selected file is not a valid ZIP archive.");
+  }
+
   let zip;
   try {
-    zip = await JSZip.loadAsync(buffer, { checkCRC32: true, createFolders: false });
+    // Do not run checkCRC32 here: it inflates every entry once before we
+    // enforce our own limits, doubling work on untrusted archives.
+    zip = await JSZip.loadAsync(buffer, { createFolders: false });
   } catch {
     throw new Error("This ZIP is invalid, damaged, or uses an unsupported compression format.");
   }
 
   const files = [];
   const seen = new Set();
-  let totalBytes = 0;
+  let totalDeclaredBytes = 0;
 
   for (const [rawName, entry] of Object.entries(zip.files)) {
     if (entry.dir) continue;
-    const filePath = cleanPath(rawName);
-    if (!filePath) continue;
+    const originalName = entry.unsafeOriginalName || rawName;
+    const filePath = cleanPath(originalName);
+    const { size, compressed } = declaredSize(entry);
+
     if (seen.has(filePath)) throw new Error(`Duplicate path in ZIP: ${filePath}`);
     seen.add(filePath);
 
@@ -95,36 +187,51 @@ async function inspectArchive(buffer) {
     if (typeof unixMode === "number" && (unixMode & 0o170000) === 0o120000) {
       throw new Error(`Symbolic links are not supported: ${filePath}`);
     }
-    files.push({ path: filePath, entry });
+    if (size > MAX_FILE_BYTES) throw new Error(`${filePath} is larger than the 8 MB per-file limit.`);
+    if (size > 0 && (compressed === 0 || size / compressed > MAX_COMPRESSION_RATIO)) {
+      throw new Error(`Suspicious compression ratio detected in ${filePath}. This ZIP was rejected for safety.`);
+    }
+
+    totalDeclaredBytes += size;
+    if (totalDeclaredBytes > MAX_TOTAL_BYTES) {
+      throw new Error("The extracted ZIP is larger than the 50 MB total limit.");
+    }
+
+    files.push({ path: filePath, entry, declaredSize: size });
     if (files.length > MAX_FILES) throw new Error(`ZIP contains more than ${MAX_FILES} files.`);
   }
 
   if (!files.length) throw new Error("No files were found inside this ZIP.");
 
   const prepared = [];
+  let actualTotal = 0;
   for (const item of files) {
-    const content = await item.entry.async("nodebuffer");
-    if (content.length > MAX_FILE_BYTES) {
-      throw new Error(`${item.path} is larger than the 8 MB per-file limit.`);
+    let content;
+    try {
+      content = await item.entry.async("nodebuffer");
+    } catch {
+      throw new Error(`Could not extract ${item.path}. The ZIP may be damaged or encrypted.`);
     }
-    totalBytes += content.length;
-    if (totalBytes > MAX_TOTAL_BYTES) {
-      throw new Error("The extracted ZIP is larger than the 50 MB total limit.");
+    if (content.length !== item.declaredSize || content.length > MAX_FILE_BYTES) {
+      throw new Error(`The actual extracted size of ${item.path} does not match the ZIP metadata.`);
     }
+    actualTotal += content.length;
+    if (actualTotal > MAX_TOTAL_BYTES) throw new Error("The extracted ZIP is larger than the 50 MB total limit.");
     prepared.push({ path: item.path, content });
   }
-
   return prepared;
 }
 
-app.get(["/api/health", "/healthz"], (_req, res) => res.status(200).json({ ok: true, service: "zip-to-github" }));
+app.get(["/api/health", "/healthz"], (_req, res) => {
+  res.status(200).json({ ok: true, service: "zip-to-github" });
+});
 
-app.post("/api/upload", upload.single("archive"), async (req, res) => {
+app.post("/api/upload", rateLimitUpload, upload.single("archive"), async (req, res) => {
   try {
-    const token = String(req.body.token || "").trim();
-    const repositoryInput = String(req.body.repository || "").trim();
-    const branchInput = String(req.body.branch || "").trim();
-    const message = String(req.body.message || "Upload ZIP archive").trim().slice(0, 120);
+    const token = String(req.body?.token || "").trim();
+    const repositoryInput = String(req.body?.repository || "").trim();
+    const branchInput = String(req.body?.branch || "").trim();
+    const message = String(req.body?.message || "Upload ZIP archive").trim().slice(0, 120) || "Upload ZIP archive";
 
     if (!token) return res.status(400).json({ error: "Enter a GitHub token." });
     if (!req.file) return res.status(400).json({ error: "Choose a ZIP file first." });
@@ -132,41 +239,47 @@ app.post("/api/upload", upload.single("archive"), async (req, res) => {
     const target = parseRepo(repositoryInput);
     const files = await inspectArchive(req.file.buffer);
     const repoInfo = await github(token, `/repos/${target.full}`);
-    const branch = branchInput || repoInfo.default_branch || "main";
+    const defaultBranch = repoInfo.default_branch || "main";
+    const branch = validateBranch(branchInput, defaultBranch);
     const isEmptyRepo = Number(repoInfo.size || 0) === 0;
-    if (isEmptyRepo && branch !== (repoInfo.default_branch || "main")) throw new Error("For an empty repository, use its default branch.");
-    if (!/^[A-Za-z0-9._-]+$/.test(branch)) throw new Error("For now, branch names may contain letters, numbers, dots, underscores, and hyphens only.");
 
-    let ref = null;
-    let currentCommit = null;
-    let baseTree = null;
+    if (isEmptyRepo && branch !== defaultBranch) {
+      throw new Error("For an empty repository, use its default branch first.");
+    }
+
+    let ref;
+    let currentCommit;
+    let baseTree;
+
     try {
       ref = await github(token, `/repos/${target.full}/git/ref/heads/${encodeURIComponent(branch)}`);
       currentCommit = await github(token, `/repos/${target.full}/git/commits/${ref.object.sha}`);
       baseTree = currentCommit.tree.sha;
     } catch (error) {
       if (error.status !== 404 && error.status !== 409) throw error;
+      if (!isEmptyRepo) {
+        throw new Error(`Branch "${branch}" does not exist. Create it on GitHub first or choose an existing branch.`);
+      }
     }
 
     let uploaded = 0;
     let firstCommitSha = null;
     let remaining = files;
 
-    // GitHub's Git Database API cannot initialize an empty repository. Create
-    // the first uploaded file through Contents API, then use one tree commit.
+    // GitHub cannot create the first Git Database commit in an empty repo.
     if (!ref) {
       const first = files[0];
       const created = await github(token, `/repos/${target.full}/contents/${first.path.split("/").map(encodeURIComponent).join("/")}`, {
         method: "PUT",
         body: JSON.stringify({
           message,
-          content: first.content.toString("base64"),
-          ...(isEmptyRepo ? {} : { branch })
+          content: first.content.toString("base64")
         })
       });
       firstCommitSha = created.commit.sha;
       uploaded = 1;
       remaining = files.slice(1);
+
       if (remaining.length) {
         ref = await github(token, `/repos/${target.full}/git/ref/heads/${encodeURIComponent(branch)}`);
         currentCommit = await github(token, `/repos/${target.full}/git/commits/${ref.object.sha}`);
@@ -218,36 +331,48 @@ app.post("/api/upload", upload.single("archive"), async (req, res) => {
     }
 
     const verification = await github(token, `/repos/${target.full}/commits/${encodeURIComponent(branch)}`);
-    res.json({
+    return res.json({
       ok: true,
       repository: target.full,
       branch,
       uploadedFiles: files.length,
-      commit: verification.sha,
-      commitUrl: verification.html_url,
-      note: files.length > 1 && !currentCommit
-        ? "Empty repository initialized; the first file and remaining files were committed in two steps."
-        : "Files uploaded in one commit."
+      commit: verification.sha || firstCommitSha,
+      commitUrl: verification.html_url || `https://github.com/${target.full}/commit/${firstCommitSha}`,
+      note: isEmptyRepo && files.length > 1
+        ? "Empty repository initialized; all remaining files were committed afterward."
+        : "Files uploaded successfully."
     });
   } catch (error) {
-    const status = error.status && error.status >= 400 && error.status < 500 ? error.status : 500;
-    res.status(status).json({ error: error.message || "Upload failed. Please try again." });
+    const status = error.status && error.status >= 400 && error.status < 500
+      ? error.status
+      : error.message?.includes("timed out") ? 504 : 500;
+    return res.status(status).json({
+      error: error.message || "Upload failed. Please try again."
+    });
   }
 });
 
 app.use((error, _req, res, _next) => {
-  const message = error?.code === "LIMIT_FILE_SIZE" ? "ZIP is larger than the 20 MB upload limit." : (error?.message || "Request failed.");
-  res.status(400).json({ error: message });
+  if (res.headersSent) return;
+  const message = error?.code === "LIMIT_FILE_SIZE"
+    ? "ZIP is larger than the 20 MB upload limit."
+    : error?.code === "LIMIT_UNEXPECTED_FILE"
+      ? "Only one ZIP file can be uploaded at a time."
+      : error?.message || "Request failed.";
+  return res.status(error?.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({ error: message });
 });
 
-app.use(express.static(DIST_DIR, { index: false, fallthrough: true, maxAge: "1h" }));
+app.use(express.static(DIST_DIR, {
+  index: false,
+  fallthrough: true,
+  dotfiles: "deny",
+  maxAge: "1h"
+}));
 
-// Serve the Vite entry explicitly so the homepage does not depend on static
-// middleware index-file defaults or the platform working directory.
 app.get("/", (_req, res) => {
   res.sendFile(INDEX_FILE, (error) => {
     if (error && !res.headersSent) {
-      res.status(503).type("text/plain").send("Frontend build is missing. Check that `npm run build` runs before `npm start`.");
+      res.status(503).type("text/plain").send("Frontend build is missing. Check that npm run build runs before npm start.");
     }
   });
 });
@@ -256,14 +381,13 @@ app.get("*", (req, res, next) => {
   if (req.method !== "GET" || !req.accepts("html")) return next();
   res.sendFile(INDEX_FILE, (error) => {
     if (error && !res.headersSent) {
-      res.status(503).type("text/plain").send("Frontend build is missing. Check that `npm run build` runs before `npm start`.");
+      res.status(503).type("text/plain").send("Frontend build is missing. Check that npm run build runs before npm start.");
     }
   });
 });
 
 const httpServer = app.listen(PORT, "0.0.0.0", () => {
   console.log(`ZIP to GitHub listening on 0.0.0.0:${PORT}`);
-  console.log(`Serving frontend from ${DIST_DIR}`);
 });
 
 function shutdown(signal) {
@@ -274,6 +398,7 @@ function shutdown(signal) {
       process.exitCode = 1;
     }
   });
+  setTimeout(() => process.exit(0), 10000).unref();
 }
 
 process.once("SIGTERM", () => shutdown("SIGTERM"));

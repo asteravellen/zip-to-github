@@ -89,6 +89,7 @@ function validateBranch(value, fallback) {
   const branch = String(value || fallback || "main").trim();
   if (
     !branch ||
+    branch === "@" ||
     branch.startsWith("-") ||
     branch.startsWith("/") ||
     branch.endsWith("/") ||

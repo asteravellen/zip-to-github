@@ -8,10 +8,10 @@ const app = express();
 const PORT = Number(process.env.PORT || 3001);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
-const MAX_ZIP_BYTES = 40 * 1024 * 1024;
-const MAX_TOTAL_BYTES = 150 * 1024 * 1024;
-const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const MAX_FILES = 300;
+const MAX_ZIP_BYTES = 20 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
+const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_FILES = 200;
 const API = "https://api.github.com";
 
 app.disable("x-powered-by");
@@ -102,11 +102,11 @@ async function inspectArchive(buffer) {
   for (const item of files) {
     const content = await item.entry.async("nodebuffer");
     if (content.length > MAX_FILE_BYTES) {
-      throw new Error(`${item.path} is larger than the 20 MB per-file limit.`);
+      throw new Error(`${item.path} is larger than the 8 MB per-file limit.`);
     }
     totalBytes += content.length;
     if (totalBytes > MAX_TOTAL_BYTES) {
-      throw new Error("The extracted ZIP is larger than the 150 MB total limit.");
+      throw new Error("The extracted ZIP is larger than the 50 MB total limit.");
     }
     prepared.push({ path: item.path, content });
   }
@@ -231,7 +231,7 @@ app.post("/api/upload", upload.single("archive"), async (req, res) => {
 });
 
 app.use((error, _req, res, _next) => {
-  const message = error?.code === "LIMIT_FILE_SIZE" ? "ZIP is larger than the 40 MB upload limit." : (error?.message || "Request failed.");
+  const message = error?.code === "LIMIT_FILE_SIZE" ? "ZIP is larger than the 20 MB upload limit." : (error?.message || "Request failed.");
   res.status(400).json({ error: message });
 });
 
